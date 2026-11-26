@@ -155,6 +155,11 @@ def test_check_version_affected_kb_2102():
     assert r["affected"] is True and r["fixed_in"] == "9.1.6" and r["fix_available"] is True
 
 
+def test_check_version_affected_all_versions_kb():
+    r = check_version_affected.invoke({"kb_id": "KB-2104", "version": "9.3.0"})  # affected_versions: "All versions"
+    assert r["affected"] is True and r["fixed_in"] is None and r["fix_available"] is False
+
+
 def test_diagnostic_checklist_has_sections():
     r = diagnostic_checklist.invoke({"kb_id": "KB-3102"})
     assert r["diagnosis"] and r["workaround"]

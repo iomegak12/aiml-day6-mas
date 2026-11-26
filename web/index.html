@@ -23,6 +23,16 @@
         <button class="ghost" id="newTicketBtn" title="New ticket">＋</button>
       </div>
     </div>
+    <section class="classroom">
+      <div class="row">
+        <label for="student" class="muted">I am</label>
+        <select id="student"><option value="">— pick your name —</option></select>
+        <label class="toggle" title="Show only tickets created for me"><input type="checkbox" id="onlyMine"> only mine</label>
+      </div>
+      <div class="muted small">Generate a fresh demo ticket:</div>
+      <div class="chips" id="chips"></div>
+      <div id="toast" class="toast" hidden></div>
+    </section>
     <ul id="tickets" class="tickets"></ul>
   </aside>
 
@@ -39,6 +49,13 @@
         <a id="tLink" class="ghost link" target="_blank" rel="noopener" hidden>Open in Jira ↗</a>
       </div>
       <details class="desc"><summary>Customer description</summary><p id="tDesc"></p></details>
+
+      <div id="lesson" class="lesson" hidden>
+        <div class="lesson-head"><span id="lsIcon"></span> <strong id="lsTitle"></strong> <span id="lsStudent" class="pill"></span> <span id="lsCheck"></span></div>
+        <div><span class="muted">Teaches:</span> <span id="lsTeaches"></span></div>
+        <div><span class="muted">Expected path:</span> <span id="lsExpected"></span></div>
+        <details><summary>Answer key</summary><div id="lsKey" class="muted"></div></details>
+      </div>
 
       <ol class="pipeline" id="pipeline">
         <li data-agent="supervisor">Supervisor</li>

@@ -31,7 +31,7 @@ from tac_copilot.policy import severity_from_priority
 AGENT_TOOL_NAMES = ["jira_get_issue", "jira_search", "jira_add_comment", "jira_update_issue",
                     "jira_get_transitions", "jira_transition_issue", "jira_create_issue_link"]
 DONE_WORDS = ("done", "resolved", "closed", "complete", "cancel")
-HEADER_KEYS = ("customer", "product", "version")
+HEADER_KEYS = ("customer", "product", "version", "student")
 
 
 def _text(result: Any) -> str:
@@ -58,8 +58,11 @@ def _name(v: Any) -> str | None:
     return v
 
 
-def build_description(customer: str, product: str, version: str, text: str) -> str:
-    return f"Customer: {customer}\nProduct: {product}\nVersion: {version}\n---\n{text.strip()}"
+def build_description(customer: str, product: str, version: str, text: str, student: str | None = None) -> str:
+    header = f"Customer: {customer}\nProduct: {product}\nVersion: {version}\n"
+    if student:
+        header += f"Student: {student}\n"
+    return f"{header}---\n{text.strip()}"
 
 
 _AUTOLINK = re.compile(r"\[([^\]]+)\]\(https?://[^)\s]*/browse/\1\)")
@@ -104,6 +107,7 @@ def normalise_issue(raw: dict) -> dict:
         "customer": meta.get("customer"),
         "product": meta.get("product"),
         "version": meta.get("version"),
+        "student": meta.get("student"),
         "status": _name(status),
         "status_category": (status or {}).get("category") if isinstance(status, dict) else None,
         "priority": priority,

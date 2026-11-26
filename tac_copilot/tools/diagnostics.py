@@ -24,10 +24,16 @@ def check_version_affected(kb_id: str, version: str) -> dict:
     if not art:
         return {"error": f"{kb_id} not found"}
     meta, _ = art
-    affected = [v.strip() for v in str(meta.get("affected_versions", "")).split(",") if v.strip()]
-    fixed_in = str(meta.get("fixed_in", "")).strip()
     product = meta.get("product", "")
     known = product_versions().get(product, [])
+    raw = str(meta.get("affected_versions", ""))
+    if "all" in raw.lower():  # e.g. "All versions": every release of the product is affected
+        affected = list(known)
+    else:
+        affected = [v.strip() for v in raw.split(",") if v.strip()]
+    fixed_in = str(meta.get("fixed_in", "")).strip()
+    if fixed_in.lower() in ("n/a", "none", "-"):
+        fixed_in = ""
     return {"kb_id": kb_id, "product": product, "version": version, "affected": version in affected,
             "affected_versions": affected, "fixed_in": fixed_in or None,
             "fix_available": bool(fixed_in) and fixed_in in known,

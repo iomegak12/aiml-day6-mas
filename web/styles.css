@@ -41,6 +41,20 @@ code { background: var(--code); padding: 0 .25rem; border-radius: 4px; font-size
 .toggle { display: flex; gap: .3rem; align-items: center; font-size: .8rem; color: var(--muted); white-space: nowrap; }
 .toggle input { width: auto; }
 
+.small { font-size: .78rem; }
+.classroom { padding: .6rem .75rem; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: .45rem; }
+.classroom select { flex: 1; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: .3rem; }
+.chip { font-size: .78rem; padding: .25rem .55rem; border-radius: 999px; background: var(--chip); border: 1px solid var(--line); }
+.chip:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.toast { font-size: .8rem; padding: .45rem .6rem; border-radius: 8px; background: color-mix(in srgb, var(--ok) 12%, var(--panel)); border: 1px solid var(--ok); }
+.toast.bad { background: color-mix(in srgb, var(--err) 10%, var(--panel)); border-color: var(--err); }
+.toast[hidden] { display: none; }
+select.attention { border-color: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 30%, transparent); }
+.pill.student { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+.lesson { border: 1px dashed var(--accent); border-radius: var(--radius); padding: .6rem .75rem; font-size: .85rem; display: flex; flex-direction: column; gap: .25rem; background: color-mix(in srgb, var(--accent) 5%, var(--panel)); }
+.lesson[hidden] { display: none; }
+.lesson-head { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
 .tickets { list-style: none; margin: 0; padding: .5rem; }
 .tickets li { padding: .6rem; border-radius: 8px; border: 1px solid transparent; cursor: pointer; margin-bottom: .25rem; }
 .tickets li:hover { background: var(--chip); }

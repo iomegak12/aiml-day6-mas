@@ -87,7 +87,29 @@ uv run python scripts/eval_kb.py    # CRAG on the 58-question golden set -> .sta
 
 Latest eval: hit rate 0.885, MRR 0.827, and 100% correct refusals on the unanswerable questions.
 
-## Demo scenarios ([tac_copilot/demo_tickets.py](tac_copilot/demo_tickets.py))
+## Classroom mode: generated tickets per student
+
+In the web UI, a student picks their name (Nishant, Gahan, Anna, Mohammed, Jakub or Aleksandra; the browser remembers it). Clicking a chip then creates a **new, randomised** Jira incident. No existing ticket is reused. Each new ticket gets:
+- a `[Name]` prefix in the summary,
+- a `Student:` line in the description,
+- labels `tac-student`, `student-<name>` and `scenario-<id>`.
+
+Tick **only mine** to filter the queue to your own tickets.
+
+| Chip | Built from | Demonstrates |
+|---|---|---|
+| 🔥 P1 outage | defect with a released fix, angry customer | escalation (L3) and P1 reply approval |
+| 🟢 Routine P3 | defect with a released fix, calm customer | happy path; reply auto-approved |
+| 🟠 P2 degradation | defect with a released fix, polite customer | P2 reply approval, no escalation |
+| 🧪 No fix yet | defect with no fixed release | `check_version_affected` result, escalation to Engineering |
+| 🔁 Repeat customer | customer with at least 2 earlier tickets on the same KB issue | repeat-issue trigger (L2) |
+| 🧩 Version trap | issue whose "twin" KB covers another version | CRAG version filtering |
+| ❓ Not in KB | unanswerable question | CRAG rewrite and ticket fallback, `INSUFFICIENT`, L2 escalation |
+| 🎲 Surprise me | any of the above | – |
+
+Each generated ticket shows a **lesson panel**: what it teaches, the expected agent path, and an answer key. After a run the panel marks whether the KB agent cited the expected article. The answer key is stored only in `.state/demo_tickets.json` and never written to Jira, so the agents can't see it.
+
+## Seeded demo scenarios ([tac_copilot/demo_tickets.py](tac_copilot/demo_tickets.py))
 
 | Ticket | Expected path |
 |---|---|

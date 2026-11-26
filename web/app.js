@@ -61,18 +61,66 @@ async function loadConfig() {
   const fill = () => { ver.innerHTML = c.products[prod.value].map((v) => `<option>${esc(v)}</option>`).join(""); };
   prod.onchange = fill; fill();
 }
+// ── classroom: student identity + scenario chips ───────────────────────────
+function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private mode */ } }
+function recall(k) { try { return localStorage.getItem(k); } catch { return null; } }
+
+async function loadClassroom() {
+  const { students, scenarios } = await api("/api/demo/scenarios");
+  const sel = $("#student");
+  sel.innerHTML += students.map((s) => `<option>${esc(s)}</option>`).join("");
+  const saved = recall("tac.student");
+  if (saved && students.includes(saved)) sel.value = saved;
+  $("#onlyMine").checked = recall("tac.onlyMine") === "1";
+  sel.onchange = () => { store("tac.student", sel.value || null); sel.classList.remove("attention"); loadTickets(); };
+  $("#onlyMine").onchange = () => { store("tac.onlyMine", $("#onlyMine").checked ? "1" : "0"); loadTickets(); };
+  $("#chips").innerHTML = scenarios.map((s) =>
+    `<button class="chip" data-scenario="${esc(s.id)}" title="${esc(s.teaches)}\nExpected: ${esc(s.expected)}">${esc(s.icon)} ${esc(s.label)}</button>`).join("");
+  $("#chips").querySelectorAll(".chip").forEach((b) => (b.onclick = () => createDemoTicket(b.dataset.scenario, b)));
+}
+
+function toast(html, bad = false) {
+  const t = $("#toast");
+  t.innerHTML = html; t.className = bad ? "toast bad" : "toast"; t.hidden = false;
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => (t.hidden = true), 12000);
+}
+
+async function createDemoTicket(scenario, btn) {
+  const student = $("#student").value;
+  if (!student) { $("#student").classList.add("attention"); $("#student").focus(); toast("Pick your name first.", true); return; }
+  const chips = $("#chips").querySelectorAll(".chip");
+  chips.forEach((c) => (c.disabled = true));
+  const label = btn.textContent;
+  btn.textContent = "Creating…";
+  try {
+    const r = await api("/api/demo/tickets", { method: "POST", body: JSON.stringify({ scenario, student }) });
+    toast(`Created <strong>${esc(r.key)}</strong> for ${esc(r.student)}: ${esc(r.scenario.icon)} ${esc(r.scenario.label)}<br>` +
+          `<span class="muted">${esc(r.customer)} · ${esc(r.product)} ${esc(r.version)} · ${esc(r.priority)}</span><br>Now click <strong>▶ Work ticket</strong>.`);
+    await loadTickets();
+    await selectTicket(r.key);
+  } catch (e) { toast(esc(e.message), true); }
+  finally { btn.textContent = label; chips.forEach((c) => (c.disabled = false)); }
+}
+
+function isMine(t, student) {
+  return t.student === student || (t.labels || []).includes(`student-${student.toLowerCase()}`);
+}
+
 async function loadTickets() {
   const list = $("#tickets");
   list.innerHTML = `<li class="muted">Loading…</li>`;
   try {
-    const items = await api(`/api/tickets?include_done=${$("#showDone").checked}`);
-    list.innerHTML = items.length ? "" : `<li class="muted">No tickets. Seed with scripts/seed_tickets.py or click ＋.</li>`;
+    let items = await api(`/api/tickets?include_done=${$("#showDone").checked}`);
+    const me = $("#student").value;
+    if ($("#onlyMine").checked && me) items = items.filter((t) => isMine(t, me));
+    list.innerHTML = items.length ? "" : `<li class="muted">No tickets yet. Pick your name and click a chip above to generate one.</li>`;
     for (const t of items) {
       const li = document.createElement("li");
       li.dataset.key = t.key;
       if (t.key === state.key) li.classList.add("active");
       li.innerHTML = `<div class="t-top"><span class="key">${esc(t.key)}</span><span class="pill ${esc(t.severity)}">${esc(t.severity)}</span>
-        <span class="pill">${esc(t.status)}</span>${t.pending_approval ? '<span class="pill wait">approval</span>' : ""}</div>
+        <span class="pill">${esc(t.status)}</span>${t.student ? `<span class="pill student">${esc(t.student)}</span>` : ""}${t.pending_approval ? '<span class="pill wait">approval</span>' : ""}</div>
         <div class="t-sum">${esc(t.summary)}</div><div class="t-cust">${esc(t.customer || "")} · ${esc(t.product || "")} ${esc(t.version || "")}</div>`;
       li.onclick = () => selectTicket(t.key);
       list.appendChild(li);
@@ -103,7 +151,35 @@ async function refreshDetail() {
   if (state.cfg?.jira_url) { link.href = `${state.cfg.jira_url}/browse/${t.key}`; link.hidden = false; } else link.hidden = true;
   for (const a of d.thread.run_steps || []) mark(a, "done");
   showApproval(d.thread.interrupts?.[0] || null);
+  renderLesson(d.demo, d.thread);
   renderTab();
+}
+
+// classroom answer key: what this generated ticket should demonstrate, checked against the actual run
+function renderLesson(demo, thread) {
+  const box = $("#lesson");
+  if (!demo) { box.hidden = true; return; }
+  const sc = demo.scenario || {};
+  $("#lsIcon").textContent = sc.icon || "🎓";
+  $("#lsTitle").textContent = sc.label || demo.scenario?.id || "Demo ticket";
+  $("#lsStudent").textContent = demo.student; $("#lsStudent").className = "pill student";
+  $("#lsTeaches").textContent = sc.teaches || "";
+  $("#lsExpected").textContent = sc.expected || "";
+  const exp = demo.expected_kb || [];
+  $("#lsKey").innerHTML = exp.length
+    ? `Expected KB: <strong>${esc(exp.join(", "))}</strong>${demo.twin_kb ? ` · version twin to avoid: ${esc(demo.twin_kb)}` : ""}`
+    : "Expected: no KB article covers this → KB agent should answer INSUFFICIENT and escalate.";
+  let check = "";
+  const kb = thread?.kb;
+  if (kb) {
+    const cited = kb.citations || [];
+    if (!exp.length) check = kb.sufficient ? "⚠️ KB claimed an answer" : "✅ correctly found nothing";
+    else if (exp.some((k) => cited.includes(k))) check = "✅ KB matched the answer key";
+    else if (demo.twin_kb && cited.includes(demo.twin_kb)) check = "⚠️ cited the version twin";
+    else check = "❌ expected KB not cited";
+  }
+  $("#lsCheck").textContent = check;
+  box.hidden = false;
 }
 
 function resetPipeline() { document.querySelectorAll("#pipeline li").forEach((li) => (li.className = "")); }
@@ -276,4 +352,4 @@ $("#newTicketForm").addEventListener("submit", async (e) => {
   } catch (err) { alert(err.message); }
 });
 
-loadConfig().then(loadTickets).catch((e) => ($("#tickets").innerHTML = `<li class="bad">${esc(e.message)}</li>`));
+loadConfig().then(loadClassroom).then(loadTickets).catch((e) => ($("#tickets").innerHTML = `<li class="bad">${esc(e.message)}</li>`));

@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from tac_copilot import demo_generator as demo
 from tac_copilot.config import ROOT, settings
 from tac_copilot.demo_tickets import DEMO_LABEL
 from tac_copilot.kb.ingest import product_versions
@@ -46,6 +47,11 @@ class Decision(BaseModel):
     approved: bool
     edited_text: str | None = None
     comment: str | None = ""
+
+
+class DemoTicketRequest(BaseModel):
+    scenario: str = "random"
+    student: str
 
 
 class NewTicket(BaseModel):
@@ -96,8 +102,36 @@ async def tickets(include_done: bool = False):
     for t in items:
         pending = await cp.pending_interrupts(t["key"])
         out.append({k: t.get(k) for k in ("key", "summary", "status", "priority", "severity", "customer", "product",
-                                          "version", "labels", "created")} | {"pending_approval": bool(pending)})
+                                          "version", "labels", "created", "student")} | {"pending_approval": bool(pending)})
     return out
+
+
+@app.get("/api/demo/scenarios")
+async def demo_scenarios():
+    return {"students": demo.STUDENTS,
+            "scenarios": demo.SCENARIOS + [{"id": "random", "icon": "🎲", "label": "Surprise me", "priority": "?",
+                                            "teaches": "Any of the scenarios above, picked at random",
+                                            "expected": "see the scenario shown after creation"}]}
+
+
+@app.post("/api/demo/tickets")
+async def create_demo_ticket(body: DemoTicketRequest):
+    """Generate a NEW randomised incident for a student (never reuses existing tickets)."""
+    if body.student not in demo.STUDENTS:
+        raise HTTPException(400, f"Unknown student; choose one of {demo.STUDENTS}")
+    if body.scenario != "random" and body.scenario not in demo.SCENARIO_BY_ID:
+        raise HTTPException(400, f"Unknown scenario '{body.scenario}'")
+    cp = _cp()
+    gen = demo.generate(body.scenario, body.student)
+    desc = build_description(gen["customer"], gen["product"], gen["version"], gen["text"], student=body.student)
+    res = await cp.jira.create_issue(f"[{body.student}] {gen['summary']}", desc, gen["priority"],
+                                     demo.labels_for(body.student, gen["scenario"]))
+    if not res.get("key"):
+        raise HTTPException(502, f"Jira did not return a key: {res.get('raw')}")
+    demo.record(res["key"], body.student, gen)
+    sc = demo.SCENARIO_BY_ID[gen["scenario"]]
+    return {"key": res["key"], "student": body.student, "scenario": sc, "customer": gen["customer"],
+            "product": gen["product"], "version": gen["version"], "priority": gen["priority"]}
 
 
 @app.post("/api/tickets")
@@ -117,7 +151,11 @@ async def ticket_detail(key: str):
         issue = await cp.jira.get_issue(key)
     except Exception as exc:
         raise HTTPException(404, str(exc)) from exc
-    return {"issue": issue, "thread": await cp.state(key)}
+    info = demo.registry().get(key)
+    demo_info = None
+    if info:  # answer key for classroom tickets (kept out of Jira so agents never see it)
+        demo_info = {**info, "scenario": demo.SCENARIO_BY_ID.get(info["scenario"], {"id": info["scenario"]})}
+    return {"issue": issue, "thread": await cp.state(key), "demo": demo_info}
 
 
 @app.post("/api/tickets/{key}/runs")
