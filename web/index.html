@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TAC Copilot</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">◆</span> TAC Copilot <span class="sub">multi-agent assistant for TAC engineers</span></div>
+  <div class="meta" id="meta"></div>
+</header>
+
+<main class="layout">
+  <!-- Queue -->
+  <aside class="queue panel">
+    <div class="panel-head">
+      <h2>Ticket queue</h2>
+      <div class="row">
+        <label class="toggle"><input type="checkbox" id="showDone"> incl. done</label>
+        <button class="ghost" id="refresh" title="Refresh">⟳</button>
+        <button class="ghost" id="newTicketBtn" title="New ticket">＋</button>
+      </div>
+    </div>
+    <ul id="tickets" class="tickets"></ul>
+  </aside>
+
+  <!-- Workspace -->
+  <section class="work panel">
+    <div id="empty" class="empty">Select a ticket from the queue to start.</div>
+    <div id="workspace" hidden>
+      <div class="ticket-head">
+        <div>
+          <div class="key-row"><span id="tKey" class="key"></span><span id="tPrio" class="pill"></span><span id="tStatus" class="pill status"></span></div>
+          <h1 id="tSummary"></h1>
+          <div id="tMeta" class="muted"></div>
+        </div>
+        <a id="tLink" class="ghost link" target="_blank" rel="noopener" hidden>Open in Jira ↗</a>
+      </div>
+      <details class="desc"><summary>Customer description</summary><p id="tDesc"></p></details>
+
+      <ol class="pipeline" id="pipeline">
+        <li data-agent="supervisor">Supervisor</li>
+        <li data-agent="triage">Triage</li>
+        <li data-agent="kb">KB (CRAG)</li>
+        <li data-agent="resolution">Resolution</li>
+        <li data-agent="escalation">Escalation</li>
+        <li data-agent="composer">Composer &amp; QA</li>
+        <li data-agent="ticket">Ticket (Jira)</li>
+      </ol>
+
+      <div id="approval" class="approval" hidden>
+        <div class="approval-head"><span class="badge">Approval needed</span> <strong id="apTitle"></strong></div>
+        <p id="apSummary" class="muted"></p>
+        <div id="apDetails" class="ap-details"></div>
+        <label id="apEditLabel" for="apText">Proposed text (editable)</label>
+        <textarea id="apText" rows="10"></textarea>
+        <input id="apComment" type="text" placeholder="Comment / reason (optional)">
+        <div class="row end">
+          <button class="danger" id="apReject">Reject</button>
+          <button class="primary" id="apApprove">Approve</button>
+        </div>
+      </div>
+
+      <div class="streams">
+        <div class="activity">
+          <h3>Agent activity</h3>
+          <ul id="log" class="log"></ul>
+        </div>
+        <div class="live">
+          <h3>Live output <span id="liveAgent" class="muted"></span></h3>
+          <div id="live" class="live-text"></div>
+        </div>
+      </div>
+
+      <form id="askForm" class="ask">
+        <input id="askInput" type="text" placeholder="Ask the copilot… e.g. “close the ticket”, “redraft the reply more formally”">
+        <button type="submit" class="ghost" id="askBtn">Send</button>
+        <button type="button" class="primary" id="workBtn">▶ Work ticket</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Case file -->
+  <aside class="case panel">
+    <div class="tabs" role="tablist">
+      <button data-tab="triage" class="active">Triage</button>
+      <button data-tab="kb">KB</button>
+      <button data-tab="resolution">Resolution</button>
+      <button data-tab="escalation">Escalation</button>
+      <button data-tab="reply">Reply</button>
+      <button data-tab="jira">Jira</button>
+      <button data-tab="audit">Audit</button>
+    </div>
+    <div id="tabBody" class="tab-body muted">No case data yet.</div>
+  </aside>
+</main>
+
+<dialog id="newTicket">
+  <form method="dialog" id="newTicketForm" class="new-ticket">
+    <h2>New TAC incident</h2>
+    <label>Customer <input name="customer" required value="Northstar Bank"></label>
+    <div class="row">
+      <label>Product <select name="product" id="ntProduct"></select></label>
+      <label>Version <select name="version" id="ntVersion"></select></label>
+      <label>Priority <select name="priority"><option>Highest</option><option>High</option><option selected>Medium</option><option>Low</option></select></label>
+    </div>
+    <label>Summary <input name="summary" required minlength="5"></label>
+    <label>Description <textarea name="description" rows="6" required minlength="10"></textarea></label>
+    <div class="row end">
+      <button value="cancel" formnovalidate class="ghost">Cancel</button>
+      <button value="create" class="primary">Create in Jira</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

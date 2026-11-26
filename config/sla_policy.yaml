@@ -1,0 +1,37 @@
+# TAC support SLA + escalation policy (editable). Read by tac_copilot/policy.py.
+# Targets are in minutes, measured from ticket creation.
+
+severities:
+  P1: {name: "Critical - service down",       response_min: 15,   resolve_min: 240,  approval_required_for_reply: true}
+  P2: {name: "High - major degradation",       response_min: 60,   resolve_min: 480,  approval_required_for_reply: true}
+  P3: {name: "Medium - partial / workaround",  response_min: 240,  resolve_min: 2880, approval_required_for_reply: false}
+  P4: {name: "Low - question / cosmetic",      response_min: 1440, resolve_min: 7200, approval_required_for_reply: false}
+
+# Jira priority name <-> TAC severity
+priority_map:
+  Highest: P1
+  High: P2
+  Medium: P3
+  Low: P4
+  Lowest: P4
+
+tiers:
+  L1: {name: "L1 Frontline TAC",            label: "tac-l1"}
+  L2: {name: "L2 Product Specialists",      label: "tac-l2"}
+  L3: {name: "L3 Escalation Engineering",   label: "tac-l3"}
+  ENG: {name: "Product Engineering / Partner", label: "tac-engineering"}
+
+# Fraction of the resolve target after which a ticket is "at risk".
+sla_risk_threshold: 0.75
+
+# Each trigger that fires adds its tier; the highest tier wins.
+triggers:
+  severity_p1:        {enabled: true, tier: L3, reason: "P1 critical severity"}
+  sla_breached:       {enabled: true, tier: L3, reason: "Resolve SLA already breached"}
+  sla_at_risk:        {enabled: true, tier: L2, reason: "Resolve SLA at risk"}
+  no_kb_match:        {enabled: true, tier: L2, reason: "No KB article or resolved case covers the issue"}
+  no_fix_available:   {enabled: true, tier: ENG, reason: "Issue affects the latest release; no fixed version exists"}
+  negative_sentiment: {enabled: true, tier: L2, reason: "Customer frustrated on a P1/P2 ticket", min_severity: P2}
+  repeat_issue:       {enabled: true, tier: L2, reason: "Customer has hit the same issue before", min_previous: 2}
+
+tier_order: [L1, L2, L3, ENG]
